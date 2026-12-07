@@ -1,0 +1,63 @@
+# Test scenario: one healthy workload and three broken ones, each broken in a different way.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: web, namespace: shop }
+spec:
+  replicas: 3
+  selector: { matchLabels: { app: web } }
+  template:
+    metadata: { labels: { app: web } }
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+---
+# Broken: the image tag does not exist.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: checkout, namespace: shop }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: checkout } }
+  template:
+    metadata: { labels: { app: checkout } }
+    spec:
+      containers:
+        - name: checkout
+          image: nginx:9.99-doesnotexist
+---
+# Broken: the process exits with an error after printing a message.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: shop }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      containers:
+        - name: worker
+          image: busybox:1.36
+          command: ["sh", "-c", "echo 'FATAL: cannot connect to database at db.shop.svc:5432'; exit 1"]
+---
+# Broken: asks for more CPU than any node has.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: reports, namespace: shop }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: reports } }
+  template:
+    metadata: { labels: { app: reports } }
+    spec:
+      containers:
+        - name: reports
+          image: nginx:1.27-alpine
+          resources:
+            requests: { cpu: "64" }

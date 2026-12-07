@@ -1,0 +1,8 @@
+# Model weights are downloaded, never committed.
+*.gguf
+models/
+# Cluster credentials and local environments.
+kubeconfig
+.env
+.venv/
+__pycache__/
