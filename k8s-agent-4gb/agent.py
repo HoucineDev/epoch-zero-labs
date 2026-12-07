@@ -101,9 +101,10 @@ def chat(base_url: str, messages: list[dict], temperature: float) -> dict:
         "temperature": temperature,
         "max_tokens": 1500,
     }).encode()
-    request = urllib.request.Request(
-        f"{base_url}/v1/chat/completions", data=body, headers={"Content-Type": "application/json"}
-    )
+    headers = {"Content-Type": "application/json"}
+    if os.environ.get("LLM_API_KEY"):  # needed for a remote server, such as the Colab notebook
+        headers["Authorization"] = f"Bearer {os.environ['LLM_API_KEY']}"
+    request = urllib.request.Request(f"{base_url}/v1/chat/completions", data=body, headers=headers)
     with urllib.request.urlopen(request, timeout=300) as response:
         return json.load(response)
 

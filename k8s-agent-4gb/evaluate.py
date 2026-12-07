@@ -12,7 +12,7 @@ from agent import ask
 # Each question has an answer that can be checked against the cluster state in scenario.yaml.
 # `need` lists patterns that must all appear in the answer; `forbid` lists patterns that must not.
 QUESTIONS = [
-    {"id": "count-running", "q": "How many pods are in the Running phase in the shop namespace?",
+    {"id": "count-ready", "q": "How many pods in the shop namespace are ready (READY 1/1)?",
      "need": [r"\b(3|three)\b"]},
     {"id": "image-pull", "q": "One deployment in the shop namespace cannot pull its image. Which deployment, and which image?",
      "need": [r"checkout", r"9\.99"]},
@@ -34,7 +34,10 @@ def correct(answer: str, question: dict) -> bool:
     )
 
 
-def vram_used_mib() -> int:
+def vram_used_mib(base_url: str) -> int | None:
+    """GPU memory in use on this machine, or None when the model runs somewhere else."""
+    if "127.0.0.1" not in base_url and "localhost" not in base_url:
+        return None
     out = subprocess.run(
         ["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], capture_output=True, text=True
     ).stdout
@@ -43,13 +46,16 @@ def vram_used_mib() -> int:
 
 def main() -> None:
     label, base_url, kubeconfig, runs, out_path = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
+    only = set(sys.argv[6].split(",")) if len(sys.argv) > 6 else None  # optional: question ids to run
     results = []
     for question in QUESTIONS:
+        if only and question["id"] not in only:
+            continue
         for run in range(runs):
             trace = ask(question["q"], base_url, kubeconfig)
             row = {"model": label, "question": question["id"], "run": run,
                    "correct": trace.stopped == "answered" and correct(trace.answer, question),
-                   "vram_mib": vram_used_mib(), **asdict(trace)}
+                   "vram_mib": vram_used_mib(base_url), **asdict(trace)}
             results.append(row)
             print(f"{label} {question['id']:<15} run {run} {'OK  ' if row['correct'] else 'FAIL'} "
                   f"steps={trace.steps} calls={trace.tool_calls} {trace.wall_seconds:5.1f}s {trace.stopped}", flush=True)
