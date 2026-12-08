@@ -6,6 +6,6 @@ One folder per article, named after the article's URL. Each folder has its own R
 
 | Folder | Article |
 |---|---|
-| `k8s-agent-4gb/` | A Kubernetes agent on a 4 GB GPU (in progress) |
+| [`k8s-agent-4gb/`](k8s-agent-4gb/) | A Kubernetes agent on a 4 GB GPU |
 
 Code is MIT licensed. Model weights are not stored here; each README says where to download them.

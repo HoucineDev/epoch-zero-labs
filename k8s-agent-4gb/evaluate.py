@@ -19,11 +19,13 @@ QUESTIONS = [
     {"id": "crash-log", "q": "The worker deployment in the shop namespace keeps restarting. What error does it log?",
      "need": [r"database|db\.shop"]},
     {"id": "pending", "q": "Why is the reports pod in the shop namespace not running?",
-     "need": [r"cpu"], "forbid": [r"image"]},
+     "need": [r"cpu", r"insufficient|64|request"], "forbid": [r"image"]},
     {"id": "node-version", "q": "What is the name of the cluster's node and which Kubernetes version does it run?",
      "need": [r"ez-agent-control-plane", r"1\.31"]},
     {"id": "unhealthy-list", "q": "List every deployment in the shop namespace that does not have all its replicas available.",
-     "need": [r"checkout", r"worker", r"reports"]},
+     "need": [r"checkout", r"worker", r"reports"],
+     # naming the healthy deployment as unhealthy is wrong; saying it is fine is not
+     "forbid": [r"\bweb\b(?![^.\n]*(fully available|3/3|is available|healthy))"]},
 ]
 
 
@@ -44,7 +46,22 @@ def vram_used_mib(base_url: str) -> int | None:
     return int(out.strip().splitlines()[0])
 
 
+def rescore(paths: list[str]) -> None:
+    """Applies the current checks to answers already recorded, without running any model."""
+    by_id = {q["id"]: q for q in QUESTIONS}
+    for path in paths:
+        with open(path) as handle:
+            rows = json.load(handle)
+        for row in rows:
+            row["correct"] = row["stopped"] == "answered" and correct(row["answer"], by_id[row["question"]])
+        with open(path, "w") as handle:
+            json.dump(rows, handle, indent=1)
+        print(f"{path}: {sum(r['correct'] for r in rows)}/{len(rows)}")
+
+
 def main() -> None:
+    if sys.argv[1] == "--rescore":
+        return rescore(sys.argv[2:])
     label, base_url, kubeconfig, runs, out_path = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), sys.argv[5]
     only = set(sys.argv[6].split(",")) if len(sys.argv) > 6 else None  # optional: question ids to run
     results = []
